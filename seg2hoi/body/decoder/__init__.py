@@ -1,0 +1,2 @@
+from .build import build_decoder
+from .seg2hoi_decoder_v21_1_4_renew_output_align_revise4_hico_upgraded_pos2 import *
