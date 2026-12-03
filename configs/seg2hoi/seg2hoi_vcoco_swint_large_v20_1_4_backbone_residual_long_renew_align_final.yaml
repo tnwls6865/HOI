@@ -1,0 +1,356 @@
+# --------------------------------------------------------
+# X-Decoder -- Generalized Decoding for Pixel, Image, and Language
+# Copyright (c) 2022 Microsoft
+# Licensed under The MIT License [see LICENSE for details]
+# Written by Xueyan Zou (xueyan@cs.wisc.edu)
+# --------------------------------------------------------
+
+## 여기 이후로부터 인수인계받아서 진행. 
+##################
+# Task settings
+##################
+
+PIPELINE: Seg2HOIPipeline
+TRAINER: seg2hoi
+SAVE_DIR: 'data/output/Seg2HOI_R50_IS512_V8'
+base_path: "./"
+WANDB: false
+AUX_LOSS: true
+
+# Resume Logistic
+RESUME: false
+WEIGHT: false
+RESET_DATA_LOADER: false
+RESUME_FROM: ''
+DONT_LOAD_MODEL: true
+LOAD_ONLY_ENCODER: false
+LOAD_ALL_PARAMS: false
+EVAL_AT_START: false
+
+# Logging and Debug
+LOG_EVERY: 30
+
+# Speed up training
+FP16: false
+PORT: '2222'
+
+# misc
+LOADER:
+  JOINT: False
+  COCO: False
+  VCOCO: True
+  KEY_DATASET: 'coco'
+
+##################
+# Task settings
+##################
+VERBOSE: true
+MODEL:
+  NAME: seg2hoi_model
+  HEAD: seg2hoi_head
+  TYPE: small # 무슨 역할? 
+  MASK_ON: false 
+  KEYPOINT_ON: false 
+  LOAD_PROPOSALS: false 
+  BACKBONE_DIM: 768
+  BACKGROUND: False
+  BACKBONE:
+    NAME: swin
+    PRETRAINED: 'https://github.com/SwinTransformer/storage/releases/download/v1.0.0/swin_large_patch4_window12_384_22k.pth'
+    LOAD_PRETRAINED: true
+    SWIN:
+      PRETRAIN_IMG_SIZE: 384
+      PATCH_SIZE: 4
+      EMBED_DIM: 192
+      DEPTHS: [ 2, 2, 18, 2 ]
+      NUM_HEADS: [ 6, 12, 24, 48]
+      WINDOW_SIZE: 12
+      MLP_RATIO: 4.0
+      QKV_BIAS: true
+      QK_SCALE: ~
+      DROP_RATE: 0.0
+      ATTN_DROP_RATE: 0.0
+      DROP_PATH_RATE: 0.3
+      APE: false
+      PATCH_NORM: true
+      USE_CHECKPOINT: false
+      OUT_FEATURES: [ 'res2', 'res3', 'res4', 'res5' ]
+  ENCODER:
+    NAME: encoder_deform
+    IGNORE_VALUE: 255
+    NUM_CLASSES: 80
+    LOSS_WEIGHT: 1.0
+    CONVS_DIM: 256
+    MASK_DIM: 256
+    NORM: "GN"
+    IN_FEATURES: ["res2", "res3", "res4", "res5"]
+    DEFORMABLE_TRANSFORMER_ENCODER_IN_FEATURES: ["res2","res3", "res4", "res5"]
+    COMMON_STRIDE: 4
+    TRANSFORMER_ENC_LAYERS: 6
+    TOTAL_NUM_FEATURE_LEVELS: 5
+    NUM_FEATURE_LEVELS: 4
+    FEATURE_ORDER: "low2high" # high2low
+    DIM_FEEDFORWARD: 2048
+    RETURN_BACKBONE_FEATURE: True
+  DECODER:
+    NAME: seg2hoi_decoder_v21_1_4_renew_output_align_revise4_hico_upgraded_pos2
+    TRANSFORMER_IN_FEATURE: "multi_scale_pixel_decoder"
+    MASK: True
+    BOX: True
+    DEEP_SUPERVISION: True
+    NO_OBJECT_WEIGHT: 0.1
+    CLASS_WEIGHT: 5.0 # 4.0
+    MASK_WEIGHT: 2.0
+    DICE_WEIGHT: 2.0
+    BOX_WEIGHT: 3.0 
+    GIOU_WEIGHT: 4.0 #2.0
+    VERB_WEIGHT: 5.0 #2.0
+    SUB_CLS_WEIGHT: 2.0 
+    QK_WEIGHT: 0.1
+    COST_CLASS_WEIGHT: 4.0 # 1.0 
+    COST_DICE_WEIGHT: 2.0
+    COST_MASK_WEIGHT: 2.0
+    COST_BOX_WEIGHT: 5.0
+    COST_SUB_BOX_WEIGHT: 3.0 ## Added 2024/6/28
+    COST_GIOU_WEIGHT: 2.0 
+    COST_VERB_WEIGHT: 5.0
+    HIDDEN_DIM: 256
+    NUM_OBJECT_QUERIES: 300
+    NUM_OBJECT_CLASSES: 80 #81 # segmentation 80
+    NUM_HOI_OBJECT_CLASSES: 81 # vcoco 81  V6~
+    NUM_VERB_CLASSES: 29 
+    NHEADS: 8
+    DROPOUT: 0.0
+    DIM_FEEDFORWARD: 2048
+    ENC_LAYERS: 0
+    PRE_NORM: False
+    ENFORCE_INPUT_PROJ: False
+    SIZE_DIVISIBILITY: 32
+    DEC_LAYERS: 9  # 9 decoder layers, add one for the loss on learnable query
+    DEC_LAYERS_INTERACTION: 6 # revised 4, HOI layer num 
+    TRAIN_NUM_POINTS: 12544
+    OVERSAMPLE_RATIO: 3.0
+    IMPORTANCE_SAMPLE_RATIO: 0.75
+    INITIAL_PRED: True
+    HOI_INITIAL_PRED: False
+    TWO_STAGE: True
+    HOI_TWO_STAGE: True
+    DN: "no" # "seg"
+    HOI_DN: "no" # "seg"
+    HOI_OBJ_PROPOSAL_NUM: 300 # hoi decoder obj num proposal V6~
+    HOI_SUB_PROPOSAL_NUM: 60  # hoi decoder obj num proposal V6~
+    HUMAN_IDX: 0 # vcoco : 0, hico : 50
+    DN_NUM: 100
+    HOI_DN_NUM: 50
+    INITIALIZE_BOX_TYPE: "bitmask"
+    DN_NOISE_SCALE: 0.4
+    LEARN_TGT: False
+    TOTAL_NUM_FEATURE_LEVELS: 5 # for swin T : 5 , R50 : 3 
+    SEMANTIC_CE_LOSS: False
+    PANO_BOX_LOSS: False
+    USE_ATTN_MASK: False # revised False
+    NO_OBJ: False    # do not use this after V6
+    VERB_MLP: True    
+    USE_SELF_ATTN: True    
+    MULTIPLE_HUMAN_KEY: True 
+    NUM_MULTIPLE_HUMAN_KEY: 4
+    USE_SKIP_CONNECTION_WITH_OBJ_CLS: True
+    DO_SELF_SUPERVISED_MANNER: True   
+    DO_SELF_SUPERVISED_MANNER_IN_AUX: True 
+    DO_QK_ATTN_LOSS: False  
+    DROP_RATE: 0.3
+    FEATURE_CAT: False
+    DO_BIDIRECTIONAL_MATCHING: False 
+    DO_BIDIRECTIONAL_MASK_LOSS: True
+    DO_SUB_CLS_LOSS: True
+    DO_UNION_MASK_LOSS: True
+    DO_INTERSECTION_MASK_LOSS: False
+    DO_INTERSECTION_MASK_V2: True
+    BIDIRECTIONAL_WEIGHT: 1.0
+    VERB_FOCAL_ALPHA: 0.25
+    HOI_ALIGN: True
+
+    TEST:
+      SEMANTIC_ON: False
+      INSTANCE_ON: True
+      PANOPTIC_ON: False
+      OVERLAP_THRESHOLD: 0.8
+      OBJECT_MASK_THRESHOLD: 0.25
+      SEM_SEG_POSTPROCESSING_BEFORE_INFERENCE: false
+      TEST_FOUCUS_ON_BOX: False
+      PANO_TRANSFORM_EVAL: True
+      PANO_TEMPERATURE: 0.06
+      DETECTIONS_PER_IMAGE: 100 # New
+INPUT:
+  PIXEL_MEAN: [123.675, 116.280, 103.530]
+  PIXEL_STD: [58.395, 57.120, 57.375]
+
+DATASETS:
+  # TRAIN: ["coco_2017_train", "vcoco_train"] # joint training 
+  # TEST: ["coco_2017_val", "vcoco_val"]
+  TRAIN: ["vcoco_train"]
+  TEST: ["vcoco_val"]
+  # TEST: ["vcoco_val", "vcoco_val_test"]
+  # TRAIN: ["vcoco_train"]
+  # TEST: ["vcoco_val"]
+  CLASS_CONCAT: false
+  SIZE_DIVISIBILITY: 32
+  PROPOSAL_FILES_TRAIN: []
+
+DATALOADER:
+  FILTER_EMPTY_ANNOTATIONS: True
+  NUM_WORKERS: 4
+  LOAD_PROPOSALS: False
+  SAMPLER_TRAIN: "TrainingSampler"
+  ASPECT_RATIO_GROUPING: True
+
+# Detectron2 training config for optimizer and lr scheduler
+SOLVER:
+  BASE_LR: 0.0001
+  STEPS: [0.88889, 0.96296]
+  MAX_ITER: 1
+  GAMMA: 0.2
+  WARMUP_FACTOR: 1.0
+  WARMUP_ITERS: 10
+  WARMUP_METHOD: "linear"
+  WEIGHT_DECAY: 0.005 # 0.0001
+  OPTIMIZER: "ADAMW"
+  RESCALE_INTERVAL: False
+  # LR_SCHEDULER_NAME: "WarmupMultiStepLR"
+  # LR_SCHEDULER_NAME: "StepLR"
+  #   LR_DROP: 60
+  LR_SCHEDULER_NAME: "MultiStepLR"
+  LR_STEP: [40, 50]
+  
+  LR_MULTIPLIER:
+    # backbone: 0.1
+    # encoder: 0.1
+    # pixel_decoder: 0.1
+    # class_embed: 0.1
+    # decoder: 0.1
+    bbox_embed: 1.0
+    predictor: 1.0
+    verb_class_embed: 1.0
+    sub_bbox_embed: 1.0
+    no_obj_class_embed: 1.0
+    hoi_bbox_decoder_norm: 0.5
+    hoi_verb_decoder_norm: 0.5
+    hoi_decoder_norm: 0.5
+    intersection_mask_embed: 0.1
+
+  WEIGHT_DECAY_NORM: 0.0001
+  WEIGHT_DECAY_EMBED: 0.0
+  CLIP_GRADIENTS:
+    ENABLED: True
+    CLIP_TYPE: "full_model"
+    CLIP_VALUE: 5.0 # 0.01
+    NORM_TYPE: 2.0
+  AMP:
+    ENABLED: True
+  MAX_NUM_EPOCHS: 60
+  FIX_PARAM:
+    backbone: True
+    encoder: True
+    pixel_decoder: True
+    mask_embed: True
+    label_enc: True
+    enc_output: True
+    class_embed: True
+    decoder: True
+    # sub_bbox_embed: True
+  IGNORE_FIX: ['self_sub_interaction_class_embed','self_obj_interaction_class_embed','transformer_cross_attention_backbone_feature_sub_layers','transformer_cross_attention_backbone_feature_obj_layers','intersection_mask_embed','hoi_bbox_decoder_norm','hoi_verb_decoder_norm','hoi_residual_decoder_norm','hoi_decoder_norm','no_obj_class_embed','sub_bbox_embed', 'transformer_self_attention_layers', 'transformer_cross_attention_human_feature_layers', 'transformer_cross_attention_backbone_feature_layers', 'transformer_ffn_layers' , 'verb_class_embed', 'obj_interaction_class_embed', 'relation_mask_embed']
+  LR_SCHEDULE_PER_DEPTH: ['transformer_self_attention_layers', 'transformer_cross_attention_human_feature_layers', 'transformer_cross_attention_backbone_feature_layers', 'transformer_ffn_layers']
+  # IGNORE_FIX: ['transformer_self_attention_layers', 'transformer_cross_attention_layers', 'transformer_ffn_layers']
+LAYER_LR_SCHEDULE: False
+
+VCOCO:
+  INPUT:
+    SCALE:
+      # ENABLED: False
+      ENABLED: True
+    MIN_SIZE_TRAIN: 800
+    MAX_SIZE_TRAIN: 1333
+    MIN_SIZE_TEST: 800
+    MAX_SIZE_TEST: 1333
+    MIN_SIZE_TRAIN_SAMPLING: "choice"
+    IMAGE_SIZE: 1024
+    MIN_SCALE: 0.25 # 0.1
+    MAX_SCALE: 2
+    IGNORE_VALUE: 255
+    SIZE_DIVISIBILITY: 32
+    RANDOM_FLIP: "horizontal"
+    MASK_FORMAT: "polygon"
+    FORMAT: "RGB"
+    PIXEL_MEAN: [123.675, 116.280, 103.530]
+    PIXEL_STD: [58.395, 57.120, 57.375]
+    CROP:
+      ENABLED: True
+      TYPE: "absolute"
+      SIZE: [384, 600]
+      SINGLE_CATEGORY_MAX_AREA: 1.0
+    DATASET_MAPPER_NAME: "vcoco"
+    EVAL_LOAD_WITH_PAD: False
+
+  DATALOADER:
+    FILTER_EMPTY_ANNOTATIONS: True
+    NUM_WORKERS: 4
+    LOAD_PROPOSALS: False
+    SAMPLER_TRAIN: "TrainingSampler"
+    ASPECT_RATIO_GROUPING: True
+  TEST:
+    BATCH_SIZE_TOTAL: 16
+  TRAIN:
+    BATCH_SIZE_TOTAL: 16
+    BATCH_SIZE_PER_GPU: 1
+
+# For Official VCOCO mAP evaluation
+POSTPROCESS:
+  OFFICIAL:
+    USE: false
+    "synario": 1
+
+TEST:
+  EVAL_PERIOD: 5000
+  PRECISE_BN:
+    NUM_ITER: 1
+    ENABLED: False
+  AUG:
+    ENABLED: False
+
+COCO:
+  INPUT:
+    MIN_SIZE_TEST: 800
+    MAX_SIZE_TEST: 1333
+    IMAGE_SIZE: 1024
+    MIN_SCALE: 0.1
+    MAX_SCALE: 2.0
+    DATASET_MAPPER_NAME: "coco_instance_lsj"
+    IGNORE_VALUE: 255
+    COLOR_AUG_SSD: False
+    SIZE_DIVISIBILITY: 32
+    RANDOM_FLIP: "horizontal"
+    MASK_FORMAT: "polygon"
+    FORMAT: "RGB"
+    CROP:
+      ENABLED: True
+  DATASET:
+    DATASET: 'coco'
+  TEST:
+    NAME: coco_eval
+    IOU_TYPE: ['bbox', 'segm']
+    USE_MULTISCALE: false
+    BATCH_SIZE_TOTAL: 1
+    MODEL_FILE: ''
+    AUG:
+      ENABLED: False
+  TRAIN:
+    ASPECT_RATIO_GROUPING: true
+    BATCH_SIZE_TOTAL: 1
+    BATCH_SIZE_PER_GPU: 1
+    SHUFFLE: true
+  DATALOADER:
+    FILTER_EMPTY_ANNOTATIONS: True
+    NUM_WORKERS: 4
+    LOAD_PROPOSALS: False
+    SAMPLER_TRAIN: "TrainingSampler"
+    ASPECT_RATIO_GROUPING: True
