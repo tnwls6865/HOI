@@ -1,0 +1,1 @@
+from .build import build_seg2hoi_head
